@@ -125,7 +125,7 @@ const Contact = () => {
       icon: Linkedin,
       label: "LinkedIn",
       value: "Connect on LinkedIn",
-      href: personalInfo.linkedin,
+      href: "https://www.linkedin.com/in/sparsh-joshi-a550a828a/",
     },
     {
       icon: Github,
