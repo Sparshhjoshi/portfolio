@@ -1,89 +1,236 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
+from pathlib import Path
+from pydantic import BaseModel, EmailStr
+from datetime import datetime
 import os
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
 
+from sqlalchemy import (
+    create_engine,
+    Column,
+    String,
+    Text,
+    DateTime,
+    Integer,
+)
+
+from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import sessionmaker
+
+# ================= LOAD ENV =================
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+load_dotenv(ROOT_DIR / ".env")
 
-# Create the main app without a prefix
+# ================= LOGGING =================
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
+
+# ================= DATABASE =================
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL environment variable is missing")
+
+# Required for Render PostgreSQL
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace(
+        "postgres://",
+        "postgresql://",
+        1
+    )
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True
+)
+
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine
+)
+
+Base = declarative_base()
+
+# ================= FASTAPI =================
+
 app = FastAPI()
 
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ================= DATABASE MODEL =================
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+class ContactFormDB(Base):
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+    __tablename__ = "contact_forms"
 
-# Add your routes to the router instead of directly to app
+    id = Column(
+        Integer,
+        primary_key=True,
+        index=True,
+        autoincrement=True
+    )
+
+    name = Column(
+        String(255),
+        nullable=False
+    )
+
+    email = Column(
+        String(255),
+        nullable=False
+    )
+
+    subject = Column(
+        String(255),
+        nullable=False
+    )
+
+    message = Column(
+        Text,
+        nullable=False
+    )
+
+    timestamp = Column(
+        DateTime,
+        default=datetime.utcnow
+    )
+
+# Create table automatically
+Base.metadata.create_all(bind=engine)
+
+# ================= PYDANTIC MODEL =================
+
+class ContactFormCreate(BaseModel):
+
+    name: str
+    email: EmailStr
+    subject: str
+    message: str
+
+# ================= ROUTES =================
+
 @api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+def root():
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    return {
+        "message": "API Running Successfully"
+    }
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.post("/contact")
+def submit_contact_form(contact: ContactFormCreate):
 
-# Include the router in the main app
+    db = SessionLocal()
+
+    try:
+
+        new_contact = ContactFormDB(
+            name=contact.name,
+            email=contact.email,
+            subject=contact.subject,
+            message=contact.message,
+        )
+
+        db.add(new_contact)
+
+        db.commit()
+
+        db.refresh(new_contact)
+
+        logger.info(
+            f"New contact form submitted by {contact.email}"
+        )
+
+        return {
+            "success": True,
+            "message": "Message submitted successfully"
+        }
+
+    except Exception as e:
+
+        db.rollback()
+
+        logger.error(
+            f"Contact form submission failed: {e}"
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to submit contact form"
+        )
+
+    finally:
+
+        db.close()
+
+@api_router.get("/contact")
+def get_contacts():
+
+    db = SessionLocal()
+
+    try:
+
+        contacts = db.query(ContactFormDB).all()
+
+        response = []
+
+        for contact in contacts:
+
+            response.append({
+                "id": contact.id,
+                "name": contact.name,
+                "email": contact.email,
+                "subject": contact.subject,
+                "message": contact.message,
+                "timestamp": contact.timestamp,
+            })
+
+        return response
+
+    except Exception as e:
+
+        logger.error(
+            f"Fetching contacts failed: {e}"
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to fetch contacts"
+        )
+
+    finally:
+
+        db.close()
+
+# ================= ROUTER =================
+
 app.include_router(api_router)
+
+# ================= CORS =================
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=["*"],
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+# ================= HEALTH CHECK =================
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+@app.get("/")
+def health_check():
+
+    return {
+        "status": "Backend Running"
+    }

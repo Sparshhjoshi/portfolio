@@ -33,10 +33,10 @@ const Home = () => {
     <Layout>
       {/* ================= SEO ================= */}
       <Helmet>
-        <title>Yashi Jain | Software Engineer & Full-Stack Developer</title>
+        <title>Sparsh Joshi | Computer Science Student & Full-Stack Developer</title>
         <meta
           name="description"
-          content="Yashi Jain is a Computer Science undergraduate and Software Engineer, building scalable AI-powered web applications."
+          content="Sparsh Joshi is a Computer Science student at VIT Bhopal, building production-oriented systems using Java, Python, and modern web technologies."
         />
       </Helmet>
 
@@ -61,26 +61,23 @@ const Home = () => {
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-white leading-tight mb-6">
               Hi, I’m{" "}
               <span className="bg-gradient-to-r from-indigo-400 to-pink-400 bg-clip-text text-transparent">
-                Yashi Jain
+                Sparsh Joshi
               </span>
             </h1>
 
             {/* Role */}
             <p className="text-xl sm:text-2xl text-slate-300 font-medium mb-4">
-              Software Engineer · AI & ML developer
+              Computer Science Student · Full-Stack Developer
             </p>
 
             {/* Location */}
             <p className="text-sm text-slate-400 mb-6">
-              📍 Udaipur, Rajasthan · India
+              📍 Bhopal, India · VIT University
             </p>
 
             {/* Summary */}
             <p className="text-base sm:text-lg text-slate-300 leading-relaxed mb-10">
-              Computer Science undergraduate with hands-on experience in
-              full-stack development and machine learning. I enjoy building
-              scalable web applications, designing clean APIs, and applying AI
-              to solve real-world problems.
+              {personalInfo.summary}
             </p>
 
             {/* CTA */}

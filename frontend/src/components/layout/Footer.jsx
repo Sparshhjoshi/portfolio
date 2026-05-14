@@ -50,7 +50,7 @@ const Footer = () => {
                     {personalInfo.name}
                   </p>
                   <p className="text-sm text-slate-400">
-                    Software Engineer
+                    Computer Science Student
                   </p>
                 </div>
               </div>

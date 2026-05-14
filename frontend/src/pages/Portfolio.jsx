@@ -25,10 +25,10 @@ const Portfolio = () => {
     <Layout>
       {/* ================= SEO ================= */}
       <Helmet>
-        <title>Projects | Yashvi Rajpal – Software Engineer</title>
+        <title>Projects | Sparsh Joshi – Computer Science Student</title>
         <meta
           name="description"
-          content="Explore real-world full-stack and machine learning projects by Yashvi Rajpal, a Computer Science undergraduate and Software Engineer."
+          content="Explore real-world full-stack and AI/ML projects by Sparsh Joshi, a Computer Science student at VIT Bhopal focused on production-oriented systems."
         />
       </Helmet>
 

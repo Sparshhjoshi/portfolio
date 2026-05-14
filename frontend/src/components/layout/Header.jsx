@@ -55,7 +55,7 @@ const Header = () => {
                   {personalInfo.name}
                 </p>
                 <p className="text-sm text-slate-400">
-                  Software Engineer
+                  Computer Science Student
                 </p>
               </div>
             </motion.div>
